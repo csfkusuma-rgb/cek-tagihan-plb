@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Cek Tagihan - AJKNUSANTARA</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-light: #e0e7ff;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --text-dark: #1e293b;
+            --text-muted: #64748b;
+        }
+        
+        body.dark-mode {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --border: #334155;
+            --text-dark: #f1f5f9;
+            --text-muted: #94a3b8;
+        }
+        
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: background 0.3s;
+        }
+        
+        .container {
+            max-width: 500px;
+            width: 100%;
+        }
+        
+        .card {
+            background: var(--card);
+            border-radius: 24px;
+            box-shadow: 0 20px 35px -10px rgba(0,0,0,0.1);
+            overflow: hidden;
+            transition: background 0.3s;
+            border: 1px solid var(--border);
+        }
+        
+        .header {
+            background: var(--primary);
+            padding: 20px;
+            text-align: center;
+            color: white;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 22px;
+            letter-spacing: 1px;
+        }
+        
+        .header h1 span:first-child { color: white; }
+        .header h1 span:last-child { color: #ffa500; }
+        .header p {
+            margin: 8px 0 0;
+            font-size: 11px;
+            opacity: 0.85;
+        }
+        
+        .content { padding: 25px; }
+        
+        .input-group {
+            margin-bottom: 20px;
+        }
+        
+        .input-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+        
+        input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            font-size: 14px;
+            background: var(--card);
+            color: var(--text-dark);
+            transition: all 0.2s;
+        }
+        
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+        
+        .btn-cari {
+            background: var(--primary);
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 14px;
+            border-radius: 14px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+        
+        .btn-cari:active { transform: scale(0.98); }
+        .btn-cari:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .result-box {
+            margin-top: 25px;
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .info-pelanggan {
+            background: var(--primary-light);
+            padding: 15px;
+            border-radius: 16px;
+            margin-bottom: 15px;
+        }
+        
+        .info-pelanggan h3 {
+            margin: 0 0 5px;
+            font-size: 16px;
+            color: var(--primary);
+        }
+        
+        .info-pelanggan .id {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            margin-top: 8px;
+        }
+        
+        .status-lunas { background: #d1fae5; color: #065f46; }
+        .status-terlambat { background: #fef3c7; color: #92400e; }
+        .status-tertunggak { background: #fee2e2; color: #991b1b; }
+        .status-suspend { background: #e0e7ff; color: #3730a3; }
+        .status-belumbayar { background: #f1f5f9; color: #475569; }
+        
+        .rincian {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        
+        .rincian-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .rincian-item:last-child {
+            border-bottom: none;
+        }
+        
+        .total {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--primary);
+            text-align: right;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 2px dashed var(--border);
+        }
+        
+        .qris-container {
+            background: white;
+            border-radius: 16px;
+            padding: 15px;
+            text-align: center;
+            margin-bottom: 15px;
+            border: 1px solid var(--border);
+        }
+        
+        .qris-container img {
+            width: 180px;
+            height: 180px;
+            margin: 10px auto;
+        }
+        
+        .qris-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+        
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        
+        .btn-dl {
+            padding: 12px;
+            border-radius: 12px;
+            border: none;
+            font-weight: 700;
+            font-size: 12px;
+            cursor: pointer;
+            transition: opacity 0.2s;
+            color: white;
+        }
+        
+        .btn-dl:active { opacity: 0.8; }
+        .btn-invoice { background: var(--primary); }
+        .btn-struk { background: #6b7280; }
+        .btn-wa {
+            background: #25d366;
+            width: 100%;
+            padding: 12px;
+            border-radius: 12px;
+            border: none;
+            font-weight: 700;
+            font-size: 12px;
+            cursor: pointer;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--border);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .error-message {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 13px;
+            text-align: center;
+            margin-top: 15px;
+        }
+        
+        .dark-toggle {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 30px;
+            padding: 8px 14px;
+            cursor: pointer;
+            font-size: 14px;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            color: var(--text-dark);
+        }
+        
+        .footer {
+            text-align: center;
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-top: 20px;
+        }
+        
+        #captureArea {
+            position: fixed;
+            left: -9999px;
+            top: 0;
+            width: 300px;
+            background: white;
+        }
+        
+        @media (max-width: 480px) {
+            .content { padding: 20px; }
+            .btn-group { gap: 8px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <div class="header">
+            <h1><span>PLB</span><span>NET</span></h1>
+            <p>AJK NUSANTARA • PLB POP REMBANG</p>
+        </div>
+        <div class="content">
+            <div class="input-group">
+                <label>🔍 Cek Tagihan Anda</label>
+                <input type="text" id="searchInput" placeholder="Masukkan No. WhatsApp atau ID Pelanggan (contoh: PLB/POPRBG1000)" autocomplete="off">
+            </div>
+            <button class="btn-cari" id="btnCari" onclick="cekTagihan()">CARI TAGIHAN</button>
+            
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p style="margin-top: 10px; font-size: 12px;">Mencari data...</p>
+            </div>
+            
+            <div id="result" class="result-box"></div>
+        </div>
+        <div class="footer">
+            © AJK NUSANTARA | Butuh bantuan? Hubungi CS
+        </div>
+    </div>
+</div>
+
+<div class="dark-toggle" onclick="toggleDarkMode()">🌙 Dark Mode</div>
+<div id="captureArea"></div>
+
+<script>
+// ========== KONFIGURASI ==========
+const firebaseConfig = { databaseURL: "https://ajkbilling-a4b56-default-rtdb.asia-southeast1.firebasedatabase.app" };
+firebase.initializeApp(firebaseConfig);
+const cloudDb = firebase.database();
+
+// ========== DATA GLOBAL ==========
+let customerData = null;
+let customerId = "";
+let customersList = [];
+
+// ========== KONSTANTA ==========
+const qrisCode = "00020101021126570011ID.DANA.WWW011893600915380379143102098037914310303UMI51440014ID.CO.QRIS.WWW0215ID10243637717660303UMI5204561153033605802ID5912AJKNUSANTARA6012Kab. Rembang610559271630423E4";
+const csPhone = "6282271447806";
+const csNumber = "082271447806";
+
+const rupiah = (n) => "Rp " + Number(n || 0).toLocaleString("id-ID");
+const bulanNama = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+// ========== FUNGSI MEMBUAT ID PELANGGAN (SAMA DENGAN BILLING UTAMA) ==========
+function generateCustomerID(index) {
+    // Format: PLB/POPRBG + (index + 1000)
+    // Sama persis dengan format di billing utama: PLB/POPRBG1000, PLB/POPRBG1001, dst.
+    return "PLB/POPRBG" + (index + 1000);
+}
+
+// ========== DARK MODE ==========
+function toggleDarkMode() {
+    document.body.classList.toggle("dark-mode");
+    localStorage.setItem("darkMode", document.body.classList.contains("dark-mode") ? "on" : "off");
+}
+if (localStorage.getItem("darkMode") === "on") toggleDarkMode();
+
+// ========== FUNGSI UTAMA ==========
+async function cekTagihan() {
+    const searchVal = document.getElementById("searchInput").value.trim();
+    if (!searchVal) {
+        showError("Masukkan No. WhatsApp atau ID Pelanggan!");
+        return;
+    }
+    
+    const btn = document.getElementById("btnCari");
+    const loading = document.getElementById("loading");
+    const resultDiv = document.getElementById("result");
+    
+    btn.disabled = true;
+    loading.style.display = "block";
+    resultDiv.style.display = "none";
+    resultDiv.innerHTML = "";
+    
+    try {
+        // Ambil data dari Firebase
+        const snapshot = await cloudDb.ref('ajk_full_database/customers').once('value');
+        customersList = snapshot.val() || [];
+        
+        // Cari pelanggan
+        customerData = null;
+        customerId = "";
+        
+        for (let i = 0; i < customersList.length; i++) {
+            const cust = customersList[i];
+            const generatedID = generateCustomerID(i);
+            
+            // Normalisasi input untuk perbandingan (case insensitive, hapus spasi)
+            const searchNormalized = searchVal.toLowerCase().replace(/\s/g, '');
+            const idNormalized = generatedID.toLowerCase().replace(/\s/g, '');
+            const phoneNormalized = (cust.phone || "").toLowerCase().replace(/\s/g, '');
+            
+            // CEK: apakah input cocok dengan ID Pelanggan (format PLB/POPRBGxxxx)
+            const cocokID = (searchNormalized === idNormalized) || 
+                            searchNormalized === idNormalized.replace('plb/poprbg', 'plbpoprbg') ||
+                            searchVal.toUpperCase() === generatedID;
+            
+            // CEK: apakah input cocok dengan No WhatsApp (bisa full atau sebagian)
+            const cocokWA = phoneNormalized.includes(searchNormalized) || 
+                           (searchNormalized === phoneNormalized) ||
+                           (cust.phone && cust.phone === searchVal);
+            
+            if (cocokID || cocokWA) {
+                customerData = cust;
+                customerId = generatedID;
+                break;
+            }
+        }
+        
+        if (customerData) {
+            displayResult();
+        } else {
+            showError("❌ Data tidak ditemukan! Pastikan No. HP/ID Pelanggan benar.\n\nID Pelanggan contoh: PLB/POPRBG1000, PLB/POPRBG1001, dst.");
+        }
+        
+    } catch (error) {
+        console.error(error);
+        showError("❌ Gagal mengambil data. Periksa koneksi internet.");
+    } finally {
+        btn.disabled = false;
+        loading.style.display = "none";
+    }
+}
+
+function showError(msg) {
+    const resultDiv = document.getElementById("result");
+    resultDiv.style.display = "block";
+    resultDiv.innerHTML = `<div class="error-message">${msg}</div>`;
+}
+
+function displayResult() {
+    const resultDiv = document.getElementById("result");
+    const total = (customerData.price || 0) + (customerData.tunggakan || 0) + (customerData.other_price || 0);
+    const statusClass = getStatusClass(customerData.status);
+    const statusText = customerData.status?.toUpperCase() || "BELUM BAYAR";
+    
+    // Hitung sisa tagihan
+    const sisaPaket = (customerData.status === "Lunas" ? 0 : customerData.price);
+    const totalSisa = sisaPaket + (customerData.tunggakan || 0) + (customerData.other_price || 0);
+    
+    let rincianHtml = `
+        <div class="info-pelanggan">
+            <h3>${customerData.name?.toUpperCase() || "-"}</h3>
+            <div class="id">ID: ${customerId}</div>
+            <div>📱 ${customerData.phone || "-"}</div>
+            <div><span class="status-badge ${statusClass}">${statusText}</span></div>
+        </div>
+        
+        <div class="rincian">
+            <div class="rincian-item">
+                <span>💻 Paket Internet Bulanan</span>
+                <span>${rupiah(customerData.price)}</span>
+            </div>
+    `;
+    
+    if (customerData.tunggakan > 0) {
+        rincianHtml += `
+            <div class="rincian-item">
+                <span>⚠️ Tunggakan Lalu</span>
+                <span style="color: var(--danger);">${rupiah(customerData.tunggakan)}</span>
+            </div>
+        `;
+    }
+    
+    if (customerData.other_price > 0 && customerData.other_desc) {
+        rincianHtml += `
+            <div class="rincian-item">
+                <span>📝 ${customerData.other_desc}</span>
+                <span>${rupiah(customerData.other_price)}</span>
+            </div>
+        `;
+    }
+    
+    rincianHtml += `
+            <div class="total">
+                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 5px;">TOTAL TAGIHAN</div>
+                <div>${rupiah(total)}</div>
+            </div>
+        </div>
+        
+        <div class="rincian">
+            <div class="rincian-item">
+                <span>📅 Jatuh Tempo</span>
+                <span>Tanggal ${customerData.tempo || "-"}</span>
+            </div>
+            <div class="rincian-item">
+                <span>💰 Sisa Kewajiban</span>
+                <span style="font-weight: 700; color: var(--warning);">${rupiah(totalSisa)}</span>
+            </div>
+        </div>
+    `;
+    
+    // Tampilkan QRIS hanya jika BELUM LUNAS
+    if (customerData.status !== "Lunas") {
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrisCode)}`;
+        rincianHtml += `
+            <div class="qris-container">
+                <div class="qris-label">📱 SCAN QRIS UNTUK PEMBAYARAN</div>
+                <img src="${qrUrl}" alt="QRIS AJKNUSANTARA">
+                <div style="font-size: 10px; color: var(--text-muted); margin-top: 8px;">Pastikan nominal sesuai total tagihan</div>
+            </div>
+        `;
+    }
+    
+    rincianHtml += `
+        <div class="btn-group">
+            <button class="btn-dl btn-invoice" onclick="generateInvoicePro()">📄 INVOICE PRO</button>
+            <button class="btn-dl btn-struk" onclick="generateStrukPNG()">🧾 STRUK PNG</button>
+        </div>
+        <button class="btn-wa" onclick="hubungiAdmin()">💬 HUBUNGI ADMIN</button>
+    `;
+    
+    resultDiv.style.display = "block";
+    resultDiv.innerHTML = rincianHtml;
+}
+
+function getStatusClass(status) {
+    const s = status?.toLowerCase() || "";
+    if (s === "lunas") return "status-lunas";
+    if (s === "terlambat") return "status-terlambat";
+    if (s === "tertunggak") return "status-tertunggak";
+    if (s === "suspend") return "status-suspend";
+    return "status-belumbayar";
+}
+
+// ========== GENERATE INVOICE PRO (PDF) ==========
+function generateInvoicePro() {
+    if (!customerData) return;
+    
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('l', 'mm', 'a5');
+    const d = new Date();
+    const bulanIni = bulanNama[d.getMonth()];
+    const tahunIni = d.getFullYear();
+    const tglFull = d.toLocaleDateString("id-ID");
+    const noStruk = "POP" + Math.floor(100000 + Math.random() * 900000);
+    
+    doc.setDrawColor(30, 58, 138);
+    doc.setLineWidth(0.8);
+    doc.rect(5, 5, 200, 138);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(24);
+    doc.setTextColor(0, 0, 0);
+    doc.text("PLB", 10, 18);
+    doc.setTextColor(255, 165, 0);
+    doc.text("NET", 27, 18);
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.text("PLB POP REMBANG", 10, 25);
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "italic");
+    doc.text("support AJK NUSANTARA", 10, 29);
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    doc.text("Lasem, Rembang 59271 | cs.ajk@outlook.com", 10, 33);
+    doc.setLineWidth(0.4);
+    doc.setDrawColor(180, 180, 180);
+    doc.line(10, 36, 200, 36);
+    doc.setFontSize(16);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(30, 58, 138);
+    doc.text("INVOICE", 200, 18, { align: 'right' });
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Struk: ${noStruk}`, 200, 24, { align: 'right' });
+    doc.text(`Tanggal: ${tglFull}`, 200, 29, { align: 'right' });
+    
+    let color = [255, 165, 0];
+    if (customerData.status === "Lunas") color = [34, 197, 94];
+    doc.setFillColor(color[0], color[1], color[2]);
+    doc.rect(170, 31, 30, 5, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.text(customerData.status?.toUpperCase() || "BELUM BAYAR", 185, 34.5, { align: 'center' });
+    
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.text("DITAGIHKAN KEPADA:", 10, 46);
+    doc.setFont("helvetica", "normal");
+    doc.text(`ID Pelanggan   : ${customerId}`, 10, 52);
+    doc.text(`Nama Pelanggan : ${customerData.name?.toUpperCase() || "-"}`, 10, 57);
+    doc.text(`No. WhatsApp   : ${customerData.phone || "-"}`, 10, 62);
+    doc.text(`Jatuh Tempo    : Tanggal ${customerData.tempo || "-"} ${bulanIni}`, 10, 67);
+    
+    doc.setFillColor(240, 240, 240);
+    doc.rect(10, 73, 190, 8, 'F');
+    doc.setFont("helvetica", "bold");
+    doc.text("DESKRIPSI LAYANAN", 15, 78);
+    doc.text("PERIODE", 100, 78);
+    doc.text("SUBTOTAL", 195, 78, { align: 'right' });
+    
+    doc.setFont("helvetica", "normal");
+    let yPos = 87;
+    doc.text("SERVICE NETWORK MANAGE", 15, yPos);
+    doc.text(`${bulanIni} ${tahunIni}`, 100, yPos);
+    doc.text(`${rupiah(customerData.price)}`, 195, yPos, { align: 'right' });
+    
+    if (customerData.tunggakan > 0) {
+        yPos += 7;
+        doc.text("Tunggakan / Piutang Lalu (BELUM BAYAR)", 15, yPos);
+        doc.text("-", 100, yPos);
+        doc.text(`${rupiah(customerData.tunggakan)}`, 195, yPos, { align: 'right' });
+    }
+    
+    if (customerData.other_price > 0 && customerData.other_desc) {
+        yPos += 7;
+        doc.text(`${customerData.other_desc.substring(0, 30)} (BELUM BAYAR)`, 15, yPos);
+        doc.text("-", 100, yPos);
+        doc.text(`${rupiah(customerData.other_price)}`, 195, yPos, { align: 'right' });
+    }
+    
+    doc.line(10, yPos + 4, 200, yPos + 4);
+    const totalTagihan = (customerData.price || 0) + (customerData.tunggakan || 0) + (customerData.other_price || 0);
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "bold");
+    doc.text("TOTAL KEWAJIBAN:", 145, yPos + 12, { align: 'right' });
+    doc.text(`${rupiah(totalTagihan)}`, 195, yPos + 12, { align: 'right' });
+    
+    let yNote = yPos + 22;
+    let qrContent = qrisCode;
+    let qrLabel = "KODE QRIS BAYAR";
+    if (customerData.status === "Lunas") {
+        qrContent = `${customerData.name} telah membayar lunas no invoice ${noStruk}, pembayaran otomatis terimput disistem BILLING PLB POP REMBANG dengan no invoice secara sah`;
+        qrLabel = "VERIFIKASI SAH";
+    }
+    
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrContent)}`;
+    doc.addImage(qrUrl, 'JPEG', 10, yNote - 10, 22, 22);
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(0, 0, 0);
+    doc.text(qrLabel, 35, yNote + 2);
+    
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(0, 0, 0);
+    doc.text("CATATAN:", 10, yNote + 16);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor(50, 50, 50);
+    doc.text("- Silahkan bayar tagihan sesuai tanggal jatuh tempo untuk menghindari koneksi TERISOLIR", 10, yNote + 20);
+    doc.text("  otomatis dan tetap dapat digunakan.", 10, yNote + 23);
+    doc.text(`- Untuk kode QRIS atau rekening pembayaran dan informasi lain silahkan hub CS. ${csNumber}.`, 10, yNote + 27);
+    
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(0, 0, 0);
+    doc.text("Hormat Kami,", 165, yNote + 16);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.text("AJKNUSANTARA", 165, 138);
+    doc.save(`Invoice_${customerData.name}.pdf`);
+}
+
+// ========== GENERATE STRUK PNG ==========
+function generateStrukPNG() {
+    if (!customerData) return;
+    
+    const capture = document.getElementById("captureArea");
+    const d = new Date();
+    const noStruk = "POP" + Math.floor(100000 + Math.random() * 900000);
+    const timeFull = d.getHours().toString().padStart(2, '0') + ":" + d.getMinutes().toString().padStart(2, '0');
+    const totalTagihan = (customerData.price || 0) + (customerData.tunggakan || 0) + (customerData.other_price || 0);
+    
+    let qrContent = qrisCode;
+    let qrSubLabel = "QRIS PEMBAYARAN";
+    if (customerData.status === "Lunas") {
+        qrContent = `${customerData.name} telah membayar lunas no invoice ${noStruk}, pembayaran otomatis terimput disistem BILLING PLB POP REMBANG dengan no invoice secara sah`;
+        qrSubLabel = "VERIFIKASI PEMBAYARAN SAH";
+    }
+    
+    capture.innerHTML = `
+        <div style="width: 300px; padding: 15px; background: #fff; color: #000; font-family: 'Courier New', monospace; font-size: 11px; line-height: 1.4;">
+            <div style="text-align: center; margin-bottom: 8px;">
+                <div style="font-size: 16px; font-weight: bold;">PLB POP REMBANG</div>
+                <div style="font-size: 11px; font-weight: bold;">AJK NUSANTARA NETWORK</div>
+                <div style="font-size: 9px;">Lasem, Rembang 59271 | Telp. 02955392829</div>
+                <div style="font-size: 9px;">cs.ajk@outlook.com</div>
+            </div>
+            <div style="border-top: 2px dashed #000; margin: 6px 0;"></div>
+            <div style="margin: 5px 0;">
+                <div style="display: flex; justify-content: space-between;"><span style="font-weight: bold;">No. Struk</span><span>: ${noStruk}</span></div>
+                <div style="display: flex; justify-content: space-between; margin-top: 3px;"><span style="font-weight: bold;">Tanggal</span><span>: ${d.toLocaleDateString("id-ID")} ${timeFull}</span></div>
+                <div style="display: flex; justify-content: space-between; margin-top: 3px;"><span style="font-weight: bold;">ID Pelanggan</span><span>: ${customerId}</span></div>
+                <div style="display: flex; justify-content: space-between; margin-top: 3px;"><span style="font-weight: bold;">Pelanggan</span><span>: ${customerData.name}</span></div>
+                <div style="display: flex; justify-content: space-between; margin-top: 3px;"><span style="font-weight: bold;">WhatsApp</span><span>: ${customerData.phone}</span></div>
+                <div style="display: flex; justify-content: space-between; margin-top: 3px;"><span style="font-weight: bold;">Jatuh Tempo</span><span>: Tgl ${customerData.tempo} ${bulanNama[d.getMonth()]}</span></div>
+            </div>
+            <div style="border-top: 2px dashed #000; margin: 8px 0;"></div>
+            <div style="font-weight: bold; margin-bottom: 5px;">RINCIAN TAGIHAN:</div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
+                <span>SERVICE NETWORK MANAGE ${customerData.status === 'Lunas' ? '(LUNAS)' : ''}</span>
+                <span style="font-weight: bold;">${rupiah(customerData.price)}</span>
+            </div>
+            ${customerData.tunggakan > 0 ? `<div style="display: flex; justify-content: space-between; margin-bottom: 3px;"><span>Tunggakan Lalu (BELUM BAYAR)</span><span style="font-weight: bold;">${rupiah(customerData.tunggakan)}</span></div>` : ''}
+            ${customerData.other_price > 0 ? `<div style="display: flex; justify-content: space-between; margin-bottom: 3px;"><span>${(customerData.other_desc || 'Lain/Alat')} (BELUM BAYAR)</span><span style="font-weight: bold;">${rupiah(customerData.other_price)}</span></div>` : ''}
+            <div style="border-top: 2px dashed #000; margin: 8px 0;"></div>
+            <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: bold;">
+                <span>SISA TOTAL</span>
+                <span>${rupiah(totalTagihan)}</span>
+            </div>
+            <div style="text-align: center; margin-top: 10px;">
+                <div style="display: inline-block; padding: 4px 10px; border: 2px solid #000; font-weight: bold; font-size: 11px;">STATUS: ${customerData.status?.toUpperCase() || "BELUM BAYAR"}</div>
+            </div>
+            <div style="border-top: 2px dashed #000; margin: 10px 0;"></div>
+            <div style="text-align: center;">
+                <div style="font-size: 9px; font-weight: bold; margin-bottom: 4px;">${qrSubLabel}</div>
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(qrContent)}" style="width: 90px; height: 90px;">
+                <div style="font-size: 9px; font-weight: bold; margin-top: 3px;">AJK NUSANTARA</div>
+            </div>
+            <div style="border-top: 2px dashed #000; margin: 10px 0 5px 0;"></div>
+            <div style="text-align: center; font-weight: bold;">
+                <div>TERIMA KASIH</div>
+                <div style="font-size: 8px; margin-top: 3px;">Powered by Ebilling AJK-Nusantara</div>
+            </div>
+        </div>
+    `;
+    
+    setTimeout(() => {
+        html2canvas(capture, { scale: 2.5, useCORS: true, backgroundColor: "#ffffff", logging: false }).then(canvas => {
+            const link = document.createElement('a');
+            link.download = `Struk_${customerData.name}.png`;
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+        });
+    }, 200);
+}
+
+function hubungiAdmin() {
+    const msg = `Halo Admin AJK NUSANTARA, saya ${customerData?.name || "pelanggan"} dengan ID ${customerId} ingin menanyakan tagihan saya. Terima kasih.`;
+    window.open(`https://wa.me/${csPhone}?text=${encodeURIComponent(msg)}`, "_blank");
+}
+
+// Enter key support
+document.getElementById("searchInput").addEventListener("keypress", function(e) {
+    if (e.key === "Enter") cekTagihan();
+});
+</script>
+</body>
+</html>
